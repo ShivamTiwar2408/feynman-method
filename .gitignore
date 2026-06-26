@@ -1,0 +1,8 @@
+node_modules
+dist
+.env
+web/.env
+*.log
+.DS_Store
+.vite
+supabase/.temp
