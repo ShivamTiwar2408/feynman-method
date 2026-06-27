@@ -30,10 +30,8 @@ jobs:
 
       - name: Build
         env:
-          # Public, anon-safe values. Add these under
-          # Settings → Secrets and variables → Actions.
-          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
-          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+          # Firebase web config is public and baked into the source
+          # (web/src/firebase.js), so no build secrets are required.
           BASE_PATH: /feynman-method/
         run: npm run build
 

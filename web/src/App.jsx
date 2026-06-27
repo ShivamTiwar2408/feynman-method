@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { api } from "./api.js";
 import Intro from "./Intro.jsx";
+import Settings from "./Settings.jsx";
 
 const STEPS = [
   { key: "map", label: "Concept Map", num: 1 },
@@ -27,6 +28,7 @@ export default function App() {
 
   const [keyOk, setKeyOk] = useState(true);
   const [library, setLibrary] = useState([]);
+  const [settingsOpen, setSettingsOpen] = useState(false);
 
   useEffect(() => {
     setKeyOk(api.configured());
@@ -147,15 +149,27 @@ export default function App() {
   const allAnswered =
     ideas.length > 0 && ideas.every((i) => (answers[i.id] || "").trim().length > 0);
 
+  const settingsModal = (
+    <Settings
+      open={settingsOpen}
+      onClose={() => setSettingsOpen(false)}
+      onSaved={() => setKeyOk(api.configured())}
+    />
+  );
+
   if (view === "intro") {
     return (
-      <Intro
-        keyOk={keyOk}
-        library={library}
-        onStart={beginNew}
-        onOpen={openSaved}
-        onDelete={removeSaved}
-      />
+      <>
+        <Intro
+          keyOk={keyOk}
+          library={library}
+          onStart={beginNew}
+          onOpen={openSaved}
+          onDelete={removeSaved}
+          onSettings={() => setSettingsOpen(true)}
+        />
+        {settingsModal}
+      </>
     );
   }
 
@@ -167,15 +181,18 @@ export default function App() {
         </button>
         <span className="bar-topic">{topic ? `🧠 ${topic}` : "New session"}</span>
         <span className="bar-spacer" />
+        <button className="link" onClick={() => setSettingsOpen(true)}>⚙️ Settings</button>
       </header>
 
       <Stepper step={step} ideasReady={ideas.length > 0} reports={reports} locks={locks} />
 
       {!keyOk && (
         <div className="banner warn">
-          Supabase isn't configured. Set <code>VITE_SUPABASE_URL</code> and{" "}
-          <code>VITE_SUPABASE_ANON_KEY</code> (in <code>web/.env</code> locally, or as repo secrets
-          for the deploy). See the README for the 2-minute setup.
+          No Gemini key set. Click <strong>⚙️ Settings</strong> to add yours (stored only in this
+          browser). Free key at{" "}
+          <a href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer">
+            aistudio.google.com/apikey
+          </a>.
         </div>
       )}
       {error && <div className="banner error">{error}</div>}
@@ -198,6 +215,7 @@ export default function App() {
       </main>
 
       <footer className="foot">Retrieval beats rereading · your sessions are saved automatically.</footer>
+      {settingsModal}
     </div>
   );
 }

@@ -1,4 +1,17 @@
-import { supabase, supabaseConfigured, GEMINI_FN } from "./supabase.js";
+import {
+  collection,
+  doc,
+  addDoc,
+  setDoc,
+  getDoc,
+  getDocs,
+  deleteDoc,
+  orderBy,
+  query,
+  serverTimestamp,
+} from "firebase/firestore";
+import { db } from "./firebase.js";
+import { geminiJson, hasGeminiKey } from "./gemini.js";
 import {
   conceptMapPrompt,
   modelAnswersPrompt,
@@ -6,97 +19,81 @@ import {
   analogyLockPrompt,
 } from "./prompts.js";
 
-const NOT_CONFIGURED =
-  "Supabase isn't configured. Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY (locally in web/.env, or as repo secrets for the deploy).";
-
-// Call the Gemini Edge Function with a prompt; it returns parsed JSON.
-async function gemini(system, user) {
-  if (!supabaseConfigured) throw new Error(NOT_CONFIGURED);
-  const { data, error } = await supabase.functions.invoke(GEMINI_FN, {
-    body: { system, user },
-  });
-  if (error) {
-    // Surface the function's own error message when present.
-    const detail = await error.context?.text?.().catch(() => null);
-    throw new Error(detail || error.message || "Gemini function failed.");
-  }
-  if (data?.error) throw new Error(data.error);
-  return data;
-}
+const COL = "sessions";
 
 export const api = {
-  configured: () => supabaseConfigured,
+  configured: () => hasGeminiKey(),
 
   // --- Gemini-backed steps ---
   conceptMap: (topic, sourceText) => {
     const { system, user } = conceptMapPrompt(topic, sourceText);
-    return gemini(system, user);
+    return geminiJson(system, user);
   },
   modelAnswers: (topic, ideas) => {
     const { system, user } = modelAnswersPrompt(topic, ideas);
-    return gemini(system, user);
+    return geminiJson(system, user);
   },
   gapFinder: (topic, ideas, answers) => {
     const { system, user } = gapFinderPrompt(topic, ideas, answers);
-    return gemini(system, user);
+    return geminiJson(system, user);
   },
   analogyLock: (topic, ideas) => {
     const { system, user } = analogyLockPrompt(topic, ideas);
-    return gemini(system, user);
+    return geminiJson(system, user);
   },
 
-  // --- Sessions (Supabase Postgres) ---
+  // --- Sessions (Firestore) ---
   async listSessions() {
-    if (!supabaseConfigured) return [];
-    const { data, error } = await supabase
-      .from("sessions")
-      .select("id, topic, created_at, ideas, locks")
-      .order("created_at", { ascending: false });
-    if (error) throw new Error(error.message);
-    return (data || []).map((s) => ({
-      id: s.id,
-      topic: s.topic,
-      createdAt: s.created_at,
-      ideaCount: s.ideas?.length || 0,
-      summaries: (s.locks || []).map((l) => l.summarySentence).filter(Boolean),
-    }));
+    const q = query(collection(db, COL), orderBy("createdAt", "desc"));
+    const snap = await getDocs(q);
+    return snap.docs.map((d) => {
+      const s = d.data();
+      return {
+        id: d.id,
+        topic: s.topic,
+        createdAt: s.createdAt?.toDate?.()?.toISOString?.() || null,
+        ideaCount: s.ideas?.length || 0,
+        summaries: (s.locks || []).map((l) => l.summarySentence).filter(Boolean),
+      };
+    });
   },
 
   async getSession(id) {
-    const { data, error } = await supabase.from("sessions").select("*").eq("id", id).single();
-    if (error) throw new Error(error.message);
+    const snap = await getDoc(doc(db, COL, id));
+    if (!snap.exists()) throw new Error("Session not found.");
+    const s = snap.data();
     return {
-      id: data.id,
-      topic: data.topic,
-      ideas: data.ideas || [],
-      answers: data.answers || {},
-      reports: data.reports || null,
-      locks: data.locks || [],
+      id: snap.id,
+      topic: s.topic || "",
+      ideas: s.ideas || [],
+      answers: s.answers || {},
+      reports: s.reports || null,
+      locks: s.locks || [],
     };
   },
 
   async saveSession(session) {
-    if (!supabaseConfigured) return null;
-    const row = {
-      topic: session.topic,
+    const payload = {
+      topic: session.topic ?? "",
       ideas: session.ideas ?? [],
       answers: session.answers ?? {},
       reports: session.reports ?? null,
       locks: session.locks ?? [],
+      updatedAt: serverTimestamp(),
     };
-    if (session.id) row.id = session.id;
-    const { data, error } = await supabase
-      .from("sessions")
-      .upsert(row)
-      .select("id")
-      .single();
-    if (error) throw new Error(error.message);
-    return data;
+    if (session.id) {
+      await setDoc(doc(db, COL, session.id), payload, { merge: true });
+      return { id: session.id };
+    }
+    const ref = await addDoc(collection(db, COL), {
+      ...payload,
+      createdAt: serverTimestamp(),
+    });
+    return { id: ref.id };
   },
 
   async deleteSession(id) {
-    const { error } = await supabase.from("sessions").delete().eq("id", id);
-    if (error) throw new Error(error.message);
+    await deleteDoc(doc(db, COL, id));
     return { deleted: true };
   },
 };

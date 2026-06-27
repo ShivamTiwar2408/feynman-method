@@ -5,4 +5,4 @@ web/.env
 *.log
 .DS_Store
 .vite
-supabase/.temp
+.firebase

@@ -22,9 +22,12 @@ function timeAgo(iso) {
   return `${Math.floor(d / 86400)}d ago`;
 }
 
-export default function Intro({ keyOk, library, onStart, onOpen, onDelete }) {
+export default function Intro({ keyOk, library, onStart, onOpen, onDelete, onSettings }) {
   return (
     <div className="intro">
+      <div className="topnav">
+        <button className="link" onClick={onSettings}>⚙️ Settings</button>
+      </div>
       <section className="hero-wrap">
         <div className="hero-glow" />
         <span className="kicker">The Feynman Method</span>
@@ -38,8 +41,8 @@ export default function Intro({ keyOk, library, onStart, onOpen, onDelete }) {
         <button className="primary big glow-btn" onClick={onStart}>Start a session →</button>
         {!keyOk && (
           <p className="hero-note">
-            ⚠️ Connect Supabase first — set <code>VITE_SUPABASE_URL</code> and{" "}
-            <code>VITE_SUPABASE_ANON_KEY</code>. See the README.
+            ⚠️ Add your free Gemini key first — click <strong>⚙️ Settings</strong> (top-right).{" "}
+            <a href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer">Get one here</a>.
           </p>
         )}
       </section>

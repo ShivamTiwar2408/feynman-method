@@ -222,3 +222,26 @@ button:disabled { opacity: .45; cursor: not-allowed; }
 @media (max-width: 480px) {
   .steps-row, .science-row { grid-template-columns: 1fr; }
 }
+
+/* ---------- top nav (intro) ---------- */
+.topnav { display: flex; justify-content: flex-end; max-width: 1040px; margin: 0 auto; padding: 4px 0; }
+
+/* ---------- settings modal ---------- */
+.modal-backdrop {
+  position: fixed; inset: 0; z-index: 50; display: grid; place-items: center;
+  background: rgba(44, 33, 80, .35); backdrop-filter: blur(4px); padding: 20px;
+  animation: pop .2s ease both;
+}
+.modal {
+  width: 100%; max-width: 460px; background: var(--panel); border: 1px solid var(--line);
+  border-radius: 18px; padding: 22px 24px; box-shadow: var(--shadow);
+}
+.modal-head { display: flex; align-items: center; justify-content: space-between; }
+.modal-head h2 { margin: 0; font-size: 21px; }
+.icon-btn { background: transparent; border: none; color: var(--muted); cursor: pointer; font-size: 16px; padding: 6px 10px; border-radius: 8px; }
+.icon-btn:hover { background: var(--bg-2); color: var(--text); }
+select {
+  width: 100%; background: #fff; color: var(--text); border: 1px solid var(--line);
+  border-radius: 12px; padding: 12px 14px; font-family: inherit; font-size: 15px;
+}
+select:focus { outline: none; border-color: var(--accent); }

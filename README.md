@@ -5,7 +5,7 @@ A bright, guided web app that runs Richard Feynman's 4-step learning method on a
 reading alone skips — you type your own explanation *before* seeing the answer, get an honest gap
 report, and walk away with summary sentences to re-read tomorrow.
 
-**Live:** https://shivamtiwar2408.github.io/feynman-method/ *(after first deploy + setup)*
+**Live:** https://shivamtiwar2408.github.io/feynman-method/
 
 ## The four steps
 1. **🗺️ Concept Map** — the 5 load-bearing ideas from your topic.
@@ -13,56 +13,42 @@ report, and walk away with summary sentences to re-read tomorrow.
 3. **🔍 Gap Finder** — a strict-but-kind tutor grades each explanation STRONG/WEAK/WRONG and names the gaps.
 4. **🔒 Analogy Lock** — two analogies per idea (and where each breaks) + summary sentences to keep.
 
-## Architecture (static, no server to run)
+## Architecture (fully static, lifetime-free, no card)
 ```
-React (Vite, static)  ──►  GitHub Pages          (the app)
+React (Vite, static)  ──►  GitHub Pages              (the app)
         │
-        ├──►  Supabase Edge Function "gemini"     (holds GEMINI_API_KEY, proxies Gemini)
-        └──►  Supabase Postgres  "sessions"        (saved sessions + summaries)
+        ├──►  Cloud Firestore   (free Spark plan)      saved sessions + summaries
+        └──►  Gemini API         called directly with YOUR key
+                                  (stored only in your browser's localStorage)
 ```
-The Gemini key lives only as a **server-side secret in the Edge Function** — it never ships in the
-browser bundle.
+- **Storage:** Cloud Firestore on Firebase's free Spark plan — no credit card, and it never pauses.
+  Project: `feynman-method-7522`. Access is governed by `firestore.rules`.
+- **Gemini key:** you paste your own key once via **⚙️ Settings**; it's saved in `localStorage` and
+  used to call Gemini directly from the browser. It is never committed or uploaded anywhere. This
+  keeps the whole thing free (no Cloud Functions / Blaze plan needed) and key-leak-proof in a public repo.
 
----
+## Use it
+1. Open the live site (or run locally — see below).
+2. Click **⚙️ Settings**, paste a free Gemini key (https://aistudio.google.com/apikey), hit **Test key**, **Save**.
+3. Start a session.
 
-## One-time setup
-
-### 1. Create a Supabase project (~2 min, free)
-- Go to https://supabase.com → New project.
-- In **SQL Editor**, paste and run [`supabase/schema.sql`](supabase/schema.sql) to create the `sessions` table.
-- In **Project Settings → API**, copy the **Project URL** and the **anon public** key.
-
-### 2. Deploy the Gemini Edge Function
-Install the Supabase CLI (`brew install supabase/tap/supabase`), then:
-```bash
-supabase login
-supabase link --project-ref <your-project-ref>
-supabase secrets set GEMINI_API_KEY=<your-gemini-key>
-# optional: supabase secrets set GEMINI_MODEL=gemini-2.0-flash
-supabase functions deploy gemini --no-verify-jwt
-```
-Get a free Gemini key at https://aistudio.google.com/apikey (it must have free-tier quota).
-
-### 3. Add GitHub secrets for the deploy
-Repo → **Settings → Secrets and variables → Actions → New repository secret**:
-- `VITE_SUPABASE_URL` — your Project URL
-- `VITE_SUPABASE_ANON_KEY` — your anon public key
-
-Then enable Pages: repo → **Settings → Pages → Source: GitHub Actions**.
-Push to `main` (or run the workflow manually) and it deploys automatically.
-
----
+> ⚠️ The Gemini key must come from a project with **free-tier quota enabled**. If "Test key" reports
+> `limit: 0`, create a key in a *new* project from AI Studio, or enable billing on the existing one.
 
 ## Run locally
 ```bash
 npm install
-cp web/.env.example web/.env   # paste your Supabase URL + anon key
-npm run dev                    # http://localhost:5180
+npm run dev      # http://localhost:5180
 ```
-Sessions and Gemini both work locally as long as the Edge Function is deployed (step 2) and
-`web/.env` is set.
+No env file needed — the public Firebase config is in `web/src/firebase.js`. Add your Gemini key
+in-app via Settings.
+
+## Deploy
+- **The app** auto-deploys to GitHub Pages via `.github/workflows/deploy.yml` on every push to `main`.
+  No build secrets required.
+- **Firestore rules** deploy with: `firebase deploy --only firestore:rules`.
 
 ## Notes
-- This is a single-user personal app, so the DB uses an open `anon` RLS policy. To make it
-  multi-user, add Supabase Auth and swap the policy in `schema.sql` for one keyed on `auth.uid()`.
+- Single-user personal app, so Firestore rules allow open read/write on the `sessions` collection.
+  To make it multi-user, add Firebase Auth and scope the rules to `request.auth.uid`.
 - Built on the method popularized by Richard Feynman · retrieval &gt; rereading.
